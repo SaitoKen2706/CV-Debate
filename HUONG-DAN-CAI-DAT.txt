@@ -1,0 +1,152 @@
+========================================================
+HƯỚNG DẪN CÀI ĐẶT — NỀN TẢNG CỘNG ĐỒNG THÀNH TÍCH TRANH BIỆN
+========================================================
+
+TỔNG QUAN
+----------------------------------------
+Đây là bản nâng cấp từ hệ thống 1 người dùng ban đầu thành nền tảng
+đa người dùng (multi-tenant):
+
+- Ai cũng có thể đăng ký tài khoản -> chờ ADMIN duyệt.
+- Sau khi được duyệt, người dùng tự chọn "namepath" (vd: nguyenvana)
+  -> trang thành tích công khai của họ sẽ nằm ở: yourdomain.com/nguyenvana
+- Bất kỳ ai cũng xem được trang /namepath đó, nhưng CHỈ chủ tài khoản
+  (đã đăng nhập) mới sửa được thành tích/hồ sơ của chính mình.
+- Admin (bạn) quản lý toàn bộ người dùng: duyệt, từ chối, khóa, mở khóa,
+  sửa thông tin (kể cả đổi namepath hộ), xóa tài khoản, xem nhật ký
+  thao tác, xem thống kê tổng quan.
+- Trang chủ (/) hiển thị danh bạ (directory) tất cả thành viên đã
+  được duyệt và đã đặt namepath, có ô tìm kiếm — đúng tinh thần
+  "vì cộng đồng": mọi người tìm thấy nhau dễ dàng.
+- Thông báo cộng đồng: admin đăng thông báo hiện công khai ở trang chủ.
+- Hòm thư riêng: admin gửi tin nhắn tới 1 người dùng cụ thể hoặc
+  broadcast tới toàn bộ người dùng đã duyệt; người dùng xem trong
+  tab "Hòm thư" ở Dashboard, có badge báo số tin chưa đọc trên nav.
+
+GIAO DIỆN
+----------------------------------------
+Giao diện được thiết kế riêng cho cộng đồng tranh biện thay vì dùng
+theme mặc định: màu chủ đạo "ink & paper" (mực đen-xanh trên nền giấy
+kem nhạt) thay cho gradient tím-xanh thường thấy, phối 3 font —
+Newsreader (serif, dùng cho tiêu đề lớn), Space Grotesk (giao diện/nút
+bấm), và IBM Plex Mono (số liệu, namepath, tab-link — gợi nhắc "bảng
+tab" trong tranh biện). Hình minh họa ở trang chủ mô phỏng một "flow
+sheet" — cách debater ghi chú lập luận theo cột trong vòng đấu.
+Toàn bộ font tải qua Google Fonts CDN nên máy chủ cần cho phép kết
+nối ra ngoài (không cần cài gì thêm).
+
+TÍNH NĂNG ĐÃ BỔ SUNG NGOÀI YÊU CẦU BAN ĐẦU
+----------------------------------------
+- Rate limiting: chặn spam đăng ký / dò mật khẩu theo địa chỉ IP.
+- Danh sách namepath bị cấm (admin, api, login...) để tránh trùng
+  route hệ thống.
+- Nhật ký hành động admin (admin_actions_log): ai duyệt/từ chối/khóa
+  ai, lúc nào — minh bạch, có thể truy vết.
+- Trang cá nhân có thể thêm ảnh đại diện (URL), tiểu sử ngắn,
+  link Facebook/Instagram.
+- Đổi mật khẩu tự phục vụ cho người dùng.
+- Bảo vệ: admin không thể tự xóa mình, không thể khóa/xóa admin khác,
+  không thể tự hạ quyền của chính mình (tránh khóa nhầm hệ thống).
+- Mọi thao tác sửa/xóa thành tích đều được kiểm tra quyền sở hữu ở
+  phía server (không chỉ ẩn nút trên giao diện).
+
+CẤU TRÚC THƯ MỤC
+----------------------------------------
+/
+├── index.html          Trang chủ + danh bạ cộng đồng
+├── register.html        Đăng ký tài khoản
+├── login.html            Đăng nhập
+├── dashboard.php        Bảng điều khiển người dùng (thành tích/hồ sơ/mật khẩu)
+├── profile.php            Trang công khai — được .htaccess trỏ vào /<namepath>
+├── admin.php            Bảng điều khiển admin
+├── api.php                API xử lý toàn bộ nghiệp vụ
+├── config.php            Kết nối DB + các hàm bảo mật dùng chung
+├── schema.sql            Cấu trúc database + tài khoản admin mặc định
+├── upgrade-notifications.sql  Chỉ dùng khi NÂNG CẤP bản đã cài trước đó
+├── .htaccess            Rewrite /<namepath> -> profile.php
+├── style.css
+└── assets/app.js        Hàm JS dùng chung
+
+BƯỚC 1: CÀI ĐẶT MÔI TRƯỜNG
+----------------------------------------
+Cần: PHP 8+ (có extension pdo_mysql, mbstring khuyến nghị),
+MySQL/MariaDB 5.7+, Apache với mod_rewrite bật (AllowOverride All).
+
+Nếu test local bằng XAMPP: copy toàn bộ file vào
+C:\xampp\htdocs\debate-community\ rồi mở XAMPP bật Apache + MySQL.
+
+BƯỚC 2: TẠO DATABASE
+----------------------------------------
+1. Mở phpMyAdmin, tạo database mới tên "saitoken" (hoặc tên bạn muốn),
+   collation utf8mb4_unicode_ci.
+2. Import toàn bộ nội dung file schema.sql vào database đó.
+   -> Việc này tự tạo tài khoản admin mặc định:
+      username: admin
+      password: admin123
+
+   LƯU Ý QUAN TRỌNG nếu import bằng dòng lệnh (mysql CLI) thay vì
+   phpMyAdmin: PHẢI chỉ định charset, nếu không tiếng Việt sẽ bị lỗi
+   font (hiển thị chữ lạ) khi đọc lại từ ứng dụng:
+       mysql --default-character-set=utf8mb4 -u user -p ten_database < schema.sql
+   phpMyAdmin thường tự xử lý đúng charset nên không gặp vấn đề này.
+
+   Nếu bạn ĐÃ cài đặt phiên bản trước đó (chưa có Thông báo/Hòm thư),
+   không cần import lại schema.sql — chỉ cần import thêm file
+   upgrade-notifications.sql để bổ sung 2 bảng mới, dữ liệu cũ giữ nguyên.
+
+BƯỚC 3: CẤU HÌNH KẾT NỐI
+----------------------------------------
+Mở config.php, sửa lại:
+    define('DB_HOST', 'localhost');
+    define('DB_NAME', 'ten_database_cua_ban');
+    define('DB_USER', 'user_mysql');
+    define('DB_PASS', 'mat_khau_mysql');
+
+BƯỚC 4: ĐỔI MẬT KHẨU ADMIN NGAY LẬP TỨC
+----------------------------------------
+Đăng nhập bằng admin/admin123 tại /login.html, sau đó vào
+Dashboard -> tab "Bảo mật" để đổi mật khẩu. (Admin cũng cần tự đặt
+namepath cho tài khoản của mình nếu muốn có trang công khai riêng —
+việc này không bắt buộc để dùng chức năng quản trị.)
+
+BƯỚC 5: KIỂM TRA .htaccess HOẠT ĐỘNG
+----------------------------------------
+Truy cập yourdomain.com/<namepath-bat-ky-da-duyet> — nếu thấy trang
+thành tích công khai hiện ra (không phải lỗi 404 do server, mà do
+route) thì rewrite đã chạy đúng. Nếu bị lỗi 500 hoặc route không hoạt
+động, kiểm tra:
+- mod_rewrite đã bật trên Apache chưa (a2enmod rewrite; service apache2 restart)
+- AllowOverride trong VirtualHost đã đặt "All" chưa
+
+BƯỚC 6: BẢO MẬT SAU KHI TRIỂN KHAI THẬT
+----------------------------------------
+- Xóa hoặc chuyển schema.sql ra ngoài thư mục web sau khi import xong
+  (file .htaccess đã tự chặn truy cập trực tiếp .sql/.log, nhưng cẩn
+  thận vẫn hơn).
+- Bật HTTPS (Let's Encrypt) — session cookie hiện dùng SameSite=Lax,
+  nên bật thêm cờ Secure khi đã có HTTPS bằng cách sửa
+  session_set_cookie_params trong config.php (thêm 'secure' => true).
+- Sao lưu (backup) database định kỳ.
+
+VẬN HÀNH HÀNG NGÀY (DÀNH CHO ADMIN)
+----------------------------------------
+- Vào /admin.php, tab "Chờ duyệt" để duyệt/từ chối tài khoản mới.
+- Tab "Tất cả người dùng": tìm kiếm, khóa/mở khóa, sửa (kể cả đổi
+  namepath hộ người dùng nếu họ nhờ), hoặc xóa tài khoản vi phạm.
+- Tab "Thông báo trang chủ": đăng/xóa thông báo hiển thị công khai
+  ở trang chủ cho mọi khách truy cập (không cần đăng nhập cũng thấy).
+- Tab "Hòm thư người dùng": gửi tin nhắn riêng tới 1 người dùng
+  (chọn từ danh sách đã duyệt) hoặc "Tất cả người dùng đã duyệt" để
+  gửi hàng loạt. Người nhận sẽ thấy badge đỏ báo tin chưa đọc trên
+  thanh điều hướng và trong tab "Hòm thư" ở Dashboard của họ.
+- Tab "Nhật ký": xem lại toàn bộ hành động quản trị đã thực hiện,
+  kể cả các lần gửi thông báo/hòm thư.
+
+GỢI Ý PHÁT TRIỂN THÊM (chưa làm, để dành sau)
+----------------------------------------
+- Gửi email thông báo khi tài khoản được duyệt/từ chối (cần cấu hình
+  SMTP, hiện tại hệ thống không gửi email).
+- Cho phép upload ảnh đại diện trực tiếp thay vì dán URL.
+- Xuất thành tích ra ảnh/PDF để dùng làm CV.
+- Trang thống kê cộng đồng (bảng xếp hạng theo số thành tích...).
+========================================================

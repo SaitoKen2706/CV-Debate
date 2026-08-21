@@ -1,0 +1,14 @@
+RewriteEngine On
+
+# Nếu request khớp 1 file hoặc thư mục có thật (api.php, style.css, admin/, ...) thì phục vụ bình thường
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Ngược lại: coi phần path là namepath và chuyển vào profile.php
+RewriteRule ^([a-z0-9\-]{3,30})/?$ profile.php?namepath=$1 [L,QSA]
+
+# Chặn truy cập trực tiếp các file cấu hình/dữ liệu nhạy cảm
+<FilesMatch "\.(sql|log)$">
+    Require all denied
+</FilesMatch>

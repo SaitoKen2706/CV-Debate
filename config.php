@@ -1,10 +1,10 @@
 <?php
 // config.php - Cấu hình kết nối database & các hàm dùng chung
 
-define('DB_HOST', 'localhost');
-define('DB_NAME', 'saitoken');
-define('DB_USER', 'saitoken');
-define('DB_PASS', 'otaku2706'); // Đổi lại thông tin thật khi triển khai
+define('DB_HOST', '');
+define('DB_NAME', '');
+define('DB_USER', '');
+define('DB_PASS', ''); // Đổi lại thông tin thật khi triển khai
 
 date_default_timezone_set('Asia/Ho_Chi_Minh');
 
